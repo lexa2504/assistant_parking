@@ -1,0 +1,31 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><title>Разметка мест</title>
+<style>body{margin:12px;font:15px system-ui}canvas{max-width:100%;cursor:crosshair}</style>
+<p><select id="cam"></select> <button id="undo">Отменить</button> <button id="save">Сохранить</button> <span id="msg"></span>
+<p>Кликните 4 угла места на земле и введите номер. Одно и то же место на разных камерах называйте одинаково.<br>Shift+клик по месту: удалить. Ctrl+клик: переименовать. После правок нажмите «Сохранить».<br>
+<canvas id="c"></canvas>
+<script>
+const g=c.getContext('2d'),img=new Image();let all={},spots={},pts=[];
+function draw(){
+  c.width=img.width;c.height=img.height;g.drawImage(img,0,0);
+  g.lineWidth=3;g.strokeStyle=g.fillStyle='#ffd400';g.font='bold 26px system-ui';
+  const poly=p=>{g.beginPath();p.forEach(([x,y])=>g.lineTo(x*c.width,y*c.height));g.closePath();g.stroke()};
+  for(const [id,p] of Object.entries(spots)){poly(p);g.fillText(id,p[0][0]*c.width,p[0][1]*c.height)}
+  if(pts.length)poly(pts);
+  pts.forEach(([x,y])=>g.fillRect(x*c.width-4,y*c.height-4,8,8));
+}
+function show(){spots=all[cam.value];pts=[];img.src=`/api/frame/${cam.value}?${Date.now()}`}
+img.onload=draw;img.onerror=()=>msg.textContent='Кадра пока нет, выберите камеру позже';
+const inside=(p,x,y)=>p.reduce((r,[a,b],i)=>{const [u,v]=p[(i+3)%p.length];return (b>y)!=(v>y)&&x<(u-a)*(y-b)/(v-b)+a?!r:r},false);
+c.onclick=e=>{const r=c.getBoundingClientRect();
+  const x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height;
+  if(e.shiftKey||e.ctrlKey){const id=Object.keys(spots).find(i=>inside(spots[i],x,y));if(!id)return;
+    if(e.shiftKey)delete spots[id];
+    else{const n=prompt('Новый номер',id);if(n&&n.trim()!==id&&!spots[n.trim()]){spots[n.trim()]=spots[id];delete spots[id]}}
+    draw();return}
+  pts.push([x,y]);draw();
+  if(pts.length==4)setTimeout(()=>{const id=prompt('Номер места, например A1');if(id)spots[id.trim()]=pts;pts=[];draw()},50)};
+undo.onclick=()=>{if(pts.length)pts.pop();else delete spots[Object.keys(spots).pop()];draw()};
+save.onclick=async()=>{const r=await fetch('/api/spots/'+cam.value,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(spots)});msg.textContent=r.ok?'Сохранено':'Не сохранилось'};
+fetch('/api/cameras').then(r=>r.json()).then(d=>{all=d;Object.keys(d).forEach(n=>cam.add(new Option(n)));show()});
+cam.onchange=show;
+</script></html>

@@ -1,0 +1,49 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Парковка во дворе</title>
+<style>
+:root{color-scheme:light dark;--bg:#e9edf0;--fg:#17212b;--free:#13795b;--busy:#a8323e;--no:#6b737b}
+@media(prefers-color-scheme:dark){:root{--bg:#1b2229;--fg:#eef2f4}}
+body{margin:0;padding:20px;font:16px system-ui,sans-serif;background:var(--bg);color:var(--fg)}
+h1{font-size:2rem;margin:0 0 4px}
+#map{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:0 6px;margin-top:20px}
+.s{height:96px;margin-bottom:12px;display:grid;place-content:center;text-align:center;color:#fff;background:var(--no);border-top:4px solid #fff;font-weight:700}
+.s.free{background:var(--free)}.s.busy{background:var(--busy)}
+small{display:block;font-weight:400}
+#box{position:relative;max-width:1100px;aspect-ratio:16/10;background:#8892a0 center/100% 100% no-repeat;margin-top:12px;container-type:inline-size}
+.m{position:absolute;width:2.6%;height:5cqw;display:grid;place-content:center;font:700 1.2cqw system-ui;color:#fff;border:1px solid #fff;background:#6b737b;box-sizing:border-box}
+.m.free{background:#13795b}.m.busy{background:#a8323e}
+#events{list-style:none;padding:0;max-height:320px;overflow:auto;max-width:1100px}
+#events li{padding:6px 0;border-bottom:1px solid #8886}
+</style>
+<h1 id="total">Загрузка…</h1><div id="time"></div><div id="box" hidden></div><div id="map"></div>
+<h2>Последние события</h2><ul id="events"></ul>
+<script>
+const bg=new Image();bg.onload=()=>{box.style.aspectRatio=bg.width+'/'+bg.height;box.style.backgroundImage='url(/map.png)'};bg.src='/map.png';
+function marker(id,[x,y,a],cls){const e=document.createElement('div');e.className='m '+cls;e.textContent=id;
+  e.style.cssText=`left:${x*100}%;top:${y*100}%;transform:translate(-50%,-50%) rotate(${a}deg)`;return e}
+async function load(){
+  try{
+    const d=await (await fetch('/api/status')).json();
+    const ids=Object.keys(d.spots).sort((a,b)=>a.localeCompare(b,'ru',{numeric:true}));
+    total.textContent=ids.length?`Свободно ${ids.filter(i=>d.spots[i]===false).length} из ${ids.length}`:'Места ещё не размечены';
+    time.textContent=d.updated?'Обновлено в '+new Date(d.updated*1000).toLocaleTimeString('ru'):'';
+    const pos=await (await fetch('/api/map')).json();
+    const cls=i=>d.spots[i]===false?'free':d.spots[i]?'busy':'';
+    box.hidden=!Object.keys(pos).length;
+    box.replaceChildren(...ids.filter(i=>pos[i]).map(i=>marker(i,pos[i],cls(i))));
+    map.replaceChildren(...ids.filter(i=>!pos[i]).map(i=>{
+      const v=d.spots[i],e=document.createElement('div'),t=document.createElement('small');
+      e.className='s '+(v===false?'free':v?'busy':'');
+      t.textContent=v===false?'свободно':v?'занято':'нет данных';
+      e.append(i,t);return e;}));
+  }catch{time.textContent='Нет связи с сервером, показаны старые данные';}
+}
+async function loadLog(){
+  try{
+    const rows=await (await fetch('/api/log')).json();
+    events.replaceChildren(...(rows.length?rows:['Событий пока нет']).map(t=>{
+      const li=document.createElement('li');li.textContent=t;return li;}));
+  }catch{}
+}
+load();loadLog();setInterval(()=>{load();loadLog()},10000);
+</script></html>

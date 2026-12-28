@@ -1,0 +1,29 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><title>Карта мест</title>
+<style>body{margin:12px;font:15px system-ui}#box{cursor:crosshair}
+#box{position:relative;max-width:1100px;aspect-ratio:16/10;background:#8892a0 center/100% 100% no-repeat;margin-top:12px;container-type:inline-size}
+.m{position:absolute;width:2.6%;height:5cqw;display:grid;place-content:center;font:700 1.2cqw system-ui;color:#fff;border:1px solid #fff;background:#6b737b;box-sizing:border-box}
+.m.free{background:#13795b}.m.busy{background:#a8323e}
+.m.on{outline:3px solid #ffd400}</style>
+<p>Место: <select id="sel"></select>
+<button id="l">Повернуть влево</button> <button id="r">Повернуть вправо</button>
+<button id="del">Убрать</button> <button id="save">Сохранить</button> <span id="msg"></span>
+<p>Выберите номер и кликните по карте. Клавиши Q и E тоже поворачивают.<div id="box"></div>
+<script>
+const bg=new Image();bg.onload=()=>{box.style.aspectRatio=bg.width+'/'+bg.height;box.style.backgroundImage='url(/map.png)'};bg.src='/map.png';
+function marker(id,[x,y,a],cls){const e=document.createElement('div');e.className='m '+cls;e.textContent=id;
+  e.style.cssText=`left:${x*100}%;top:${y*100}%;transform:translate(-50%,-50%) rotate(${a}deg)`;return e}
+let pos={},angle=0;
+function draw(){box.replaceChildren(...Object.entries(pos).map(([i,p])=>marker(i,p,i===sel.value?'on':'')))}
+box.onclick=e=>{const b=box.getBoundingClientRect(),id=sel.value;if(!id)return;
+  const fresh=!pos[id];pos[id]=[(e.clientX-b.left)/b.width,(e.clientY-b.top)/b.height,angle];draw();
+  if(fresh){const next=[...sel.options].find(o=>!pos[o.value]);if(next){sel.value=next.value;draw()}}
+  msg.textContent=''};
+function turn(d){const p=pos[sel.value];angle=(p?p[2]:angle)+d;if(p)p[2]=angle;draw()}
+l.onclick=()=>turn(-5);r.onclick=()=>turn(5);
+onkeydown=e=>{if(e.code==='KeyQ')turn(-5);if(e.code==='KeyE')turn(5)};
+del.onclick=()=>{delete pos[sel.value];draw()};sel.onchange=draw;
+save.onclick=async()=>{const res=await fetch('/api/map',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(pos)});msg.textContent=res.ok?'Сохранено':'Не сохранилось'};
+(async()=>{const cams=await (await fetch('/api/cameras')).json();pos=await (await fetch('/api/map')).json();
+  const ids=[...new Set(Object.values(cams).flatMap(Object.keys))].sort((a,b)=>a.localeCompare(b,'ru',{numeric:true}));
+  ids.forEach(i=>sel.add(new Option(i)));if(!ids.length)msg.textContent='Сначала разметьте места на /markup';draw()})();
+</script></html>
