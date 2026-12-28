@@ -3,7 +3,7 @@
     "host": "cam-serv2.neotelecom.ru",
     "port": 8320,
     "user": "user1003",
-    "password": "Pdnq6221"
+    "password": Pdnq6221"
   },
   "interval": 60,
   "cameras": {

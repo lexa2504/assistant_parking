@@ -91,7 +91,7 @@ def loop():
 app = FastAPI()
 
 def local_only(req: Request):
-    if req.client.host not in ("127.0.0.1", "::1"):
+    if os.getenv("RENDER") or req.client.host not in ("127.0.0.1", "::1"):
         raise HTTPException(403)
 
 @app.get("/")
@@ -175,4 +175,4 @@ if __name__ == "__main__":
         import sdk
         sdk.ask()  # берёт настройки из config.json
     threading.Thread(target=loop, daemon=True).start()
-    uvicorn.run(app, host=os.getenv("HOST", "127.0.0.1"), port=8000)
+    uvicorn.run(app, host=os.getenv("HOST", "127.0.0.1"), port=int(os.getenv("PORT", 8000)))

@@ -1,0 +1,5 @@
+config.json
+frames/
+parking.log
+*.onnx
+__pycache__/

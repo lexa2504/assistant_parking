@@ -1,2 +1,6 @@
+onnxruntime
+opencv-python-headless
 fastapi
 uvicorn
+requests
+numpy
